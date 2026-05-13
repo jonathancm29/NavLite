@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.example.litenav.R
 import com.example.litenav.service.NavigationService
 import com.mapbox.mapboxsdk.Mapbox
+import java.util.Properties
 import com.mapbox.mapboxsdk.camera.CameraUpdateFactory
 import com.mapbox.mapboxsdk.geometry.LatLng
 import com.mapbox.mapboxsdk.geometry.LatLngBounds
@@ -53,6 +54,25 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 class MainActivity : AppCompatActivity(), OnMapReadyCallback {
+
+    private fun getMapboxToken(): String {
+        return try {
+            val localProperties = Properties()
+            val projectRoot = System.getProperty("user.dir") ?: ""
+            val file = java.io.File(projectRoot, "local.properties")
+            if (file.exists()) {
+                localProperties.load(file.inputStream())
+                localProperties.getProperty("MAPBOX_ACCESS_TOKEN")?.takeIf { it != "YOUR_TOKEN" }
+                    ?: getString(R.string.mapbox_access_token)
+            } else {
+                getString(R.string.mapbox_access_token)
+            }
+        } catch (e: Exception) {
+            getString(R.string.mapbox_access_token)
+        }
+    }
+
+    private val mapboxToken: String by lazy { getMapboxToken() }
 
     private lateinit var viewModel: MainViewModel
     private var mapboxMap: MapboxMap? = null
@@ -106,8 +126,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        // Configuración explícita del token
-        val token = getString(R.string.mapbox_access_token)
+        // Configuración del token desde local.properties
+        val token = getMapboxToken()
         Mapbox.getInstance(this, token)
         
         setContentView(R.layout.activity_main)
@@ -268,7 +288,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun searchDestination(query: String) {
         val builder = MapboxGeocoding.builder()
-            .accessToken(getString(R.string.mapbox_access_token))
+            .accessToken(mapboxToken)
             .query(query)
             .geocodingTypes(
                 com.mapbox.api.geocoding.v5.GeocodingCriteria.TYPE_PLACE,
@@ -465,7 +485,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             .destination(destination)
             .overview(DirectionsCriteria.OVERVIEW_FULL)
             .profile(DirectionsCriteria.PROFILE_DRIVING)
-            .accessToken(getString(R.string.mapbox_access_token))
+            .accessToken(mapboxToken)
             .build()
             .enqueueCall(object : Callback<DirectionsResponse> {
                 override fun onResponse(call: Call<DirectionsResponse>, response: Response<DirectionsResponse>) {
